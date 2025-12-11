@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Household Organizer — Expenses & Tasks</title>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Font -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg:#f5f5f4;
+    --card:#ffffff;
+    --muted:#7b7f86;
+    --text:#111217;
+    --accent:#6b6f76;       /* neutral accent (dark gray) */
+    --accent-2:#9aa0a6;     /* lighter neutral */
+    --success:#5aa572;
+    --danger:#d9534f;
+    --glass: rgba(17,18,23,0.04);
+    --radius:12px;
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;
+    background:var(--bg); color:var(--text);
+    -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    padding:28px;
+    display:flex; justify-content:center;
+  }
+
+  .app {
+    width:100%; max-width:1200px;
+    display:grid; grid-template-columns: 320px 1fr; gap:20px;
+    align-items:start;
+  }
+
+  /* Left Sidebar */
+  .sidebar {
+    background:var(--card); border-radius:var(--radius); padding:18px;
+    box-shadow: 0 10px 30px rgba(16,24,40,0.04);
+    border:1px solid var(--glass);
+    height:calc(100vh - 56px); overflow:auto;
+    position:sticky; top:28px;
+  }
+
+  .brand { display:flex; gap:12px; align-items:center; margin-bottom:14px; }
+  .brand-logo{
+    width:44px; height:44px; border-radius:8px; display:grid; place-items:center;
+    background:linear-gradient(180deg,#e9e6e0,#f6f4f1); color:var(--text); font-weight:800;
+  }
+  .brand-title{ font-weight:800; font-size:16px }
+  .brand-sub{ color:var(--muted); font-size:13px }
+
+  .section { margin-top:18px; }
+  .section h4{ margin:0 0 8px 0; font-size:14px; color:var(--accent); }
+
+  .compact { font-size:13px; color:var(--muted) }
+
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  input[type="text"], input[type="number"], input[type="date"], select, textarea {
+    width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--glass);
+    background:transparent; font-size:14px; color:var(--text);
+  }
+  textarea { min-height:70px; resize:vertical }
+
+  .row { display:flex; gap:8px; }
+  .btn {
+    border:0; padding:10px 12px; border-radius:10px; cursor:pointer; font-weight:700;
+    background:linear-gradient(180deg,#f0efec,#ffffff); color:var(--text);
+    border:1px solid rgba(0,0,0,0.04);
+  }
+  .btn.primary { background: linear-gradient(180deg,var(--accent), color-mix(in srgb,var(--accent) 70%, white)); color:white; }
+  .btn.ghost { background:transparent; border:1px dashed var(--accent-2); color:var(--accent); }
+
+  /* Main Area */
+  .main {
+    display:flex; flex-direction:column; gap:18px;
+  }
+  .top-row{ display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .search {
+    width:100%; max-width:520px; display:flex; gap:8px; align-items:center;
+  }
+  .search input { padding:10px 12px; border-radius:10px; border:1px solid var(--glass); width:100%; }
+
+  .grid {
+    display:grid; grid-template-columns: 1fr 420px; gap:18px;
+  }
+
+  .card {
+    background:var(--card); border-radius:var(--radius); padding:16px;
+    border:1px solid var(--glass); box-shadow: 0 8px 24px rgba(16,24,40,0.04);
+  }
+
+  /* dashboard tiles */
+  .tiles { display:flex; gap:12px; }
+  .tile { flex:1; padding:14px; border-radius:10px; background:linear-gradient(180deg,#fff,#fbfbfb); border:1px solid var(--glass); }
+  .tile small{ color:var(--muted); display:block; margin-bottom:8px; }
+  .tile h3{ margin:0; font-size:20px }
+
+  /* tables */
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { padding:10px 8px; text-align:left; border-bottom:1px solid rgba(0,0,0,0.03); color:var(--text); }
+  th { color:var(--muted); font-weight:700; font-size:13px; }
+
+  .muted { color:var(--muted) }
+
+  /* tasks list */
+  .task-list { display:flex; flex-direction:column; gap:8px; max-height:320px; overflow:auto; padding-right:6px; }
+  .task-item { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:12px; border-radius:10px; background:linear-gradient(180deg,#fff,#fafafa); border:1px solid rgba(0,0,0,0.03); }
+  .task-left{ display:flex; gap:10px; align-items:center; }
+  .task-title{ font-weight:700 }
+  .chip { padding:6px 8px; border-radius:8px; font-size:12px; color:var(--text); background:var(--glass); }
+
+  /* small controls */
+  .controls { display:flex; gap:8px; align-items:center; }
+  .icon-btn { border-radius:8px; padding:8px; border:1px solid rgba(0,0,0,0.04); background:transparent; cursor:pointer; }
+
+  /* responsive */
+  @media (max-width:1000px){
+    .app { grid-template-columns: 1fr; padding:12px; }
+    .grid { grid-template-columns: 1fr; }
+    .sidebar { position:relative; height:auto; }
+  }
+
+  /* subtle hover */
+  .btn:hover, .icon-btn:hover { transform:translateY(-1px); transition:transform .12s ease; }
+  .task-item:hover { transform:translateY(-3px); transition:transform .12s ease; box-shadow: 0 12px 30px rgba(16,24,40,0.04); }
+
+  /* small text helpers */
+  .tiny { font-size:12px; color:var(--muted) }
+  .right { text-align:right }
+  /* ===========================
+   NEW THEMES (Add-On Patch)
+   =========================== */
+
+:root[data-theme="light"] {
+  --bg:#f5f5f4;
+  --card:#ffffff;
+  --text:#111217;
+  --muted:#7b7f86;
+  --accent:#6b6f76;
+  --accent-2:#9aa0a6;
+}
+
+:root[data-theme="dark"] {
+  --bg:#0e0f11;
+  --card:#16181b;
+  --text:#e7e9ec;
+  --muted:#9fa4aa;
+  --accent:#c4c7cc;
+  --accent-2:#8f949b;
+}
+
+/* ✨ NEW — Professional Pastel Theme (Soft Colorful) */
+:root[data-theme="pastel"] {
+  --bg:#f7f5fa;          /* soft lavender background */
+  --card:#ffffff;
+  --text:#2d2a32;
+  --muted:#8b8692;
+  --accent:#b8a6d9;      /* pastel purple */
+  --accent-2:#d7c9ef;    /* lighter shade */
+}
+
+/* Dropdown styling */
+.theme-toggle {
+  padding:8px 12px;
+  border-radius:8px;
+  border:1px solid var(--glass);
+  background:var(--card);
+  color:var(--text);
+  cursor:pointer;
+  font-size:14px;
+  font-weight:600;
+}
+</style>
+</head>
+<body>
+
+<div class="app" id="appRoot">
+
+  <!-- LEFT SIDEBAR: forms and quick actions -->
+  <aside class="sidebar" aria-label="Controls">
+    <div class="brand">
+      <div class="brand-logo">HO</div>
+      <div>
+        <div class="brand-title">Home Organizer</div>
+        <div class="brand-sub">Expenses & Tasks</div>
+      </div>
+    </div>
+
+    <!-- Quick add expense -->
+    <div class="section">
+      <h4>Quick Add Expense</h4>
+      <label>Amount</label>
+      <input id="quickAmount" type="number" placeholder="e.g. 45.00" step="0.01" />
+      <label style="margin-top:8px">Category</label>
+      <select id="quickCategory">
+        <option>Groceries</option>
+        <option>Utilities</option>
+        <option>Rent / Mortgage</option>
+        <option>Transport</option>
+        <option>Healthcare</option>
+        <option>Education</option>
+        <option>Entertainment</option>
+        <option>Other</option>
+      </select>
+      <label style="margin-top:8px">Member</label>
+      <select id="quickMember">
+        <option>Family - Shared</option>
+        <option>Parent A</option>
+        <option>Parent B</option>
+        <option>Child</option>
+      </select>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button id="quickAddBtn" class="btn primary">Add Expense</button>
+        <button id="openExpenseBtn" class="btn">Details</button>
+      </div>
+    </div>
+
+    <!-- Add full expense -->
+    <div class="section" id="fullExpenseSection" style="margin-top:18px;">
+      <h4>New Expense</h4>
+      <label>Title</label>
+      <input id="expTitle" type="text" placeholder="e.g. Weekly Groceries" />
+      <label style="margin-top:8px">Amount</label>
+      <input id="expAmount" type="number" step="0.01" placeholder="0.00" />
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <div style="flex:1">
+          <label>Category</label>
+          <select id="expCategory">
+            <option>Groceries</option><option>Utilities</option><option>Rent / Mortgage</option>
+            <option>Transport</option><option>Healthcare</option><option>Education</option>
+            <option>Entertainment</option><option>Other</option>
+          </select>
+        </div>
+        <div style="width:120px">
+          <label>Member</label>
+          <select id="expMember">
+            <option>Family - Shared</option><option>Parent A</option><option>Parent B</option><option>Child</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <div style="flex:1">
+          <label>Date</label>
+          <input id="expDate" type="date" />
+        </div>
+        <div style="width:120px">
+          <label>Recurring</label>
+          <select id="expRecurring">
+            <option value="none">None</option>
+            <option value="monthly">Monthly</option>
+            <option value="weekly">Weekly</option>
+          </select>
+        </div>
+      </div>
+      <label style="margin-top:8px">Notes</label>
+      <textarea id="expNote" placeholder="Optional details"></textarea>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button id="addExpenseBtn" class="btn primary">Save Expense</button>
+        <button id="clearExpenseForm" class="btn">Reset</button>
+      </div>
+    </div>
+
+    <!-- Quick add task -->
+    <div class="section" style="margin-top:20px;">
+      <h4>Quick Add Task</h4>
+      <label>Task</label>
+      <input id="quickTaskTitle" type="text" placeholder="e.g. Take out trash" />
+      <label style="margin-top:8px">Assign to</label>
+      <select id="quickTaskMember"><option>Parent A</option><option>Parent B</option><option>Child</option></select>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button id="quickAddTaskBtn" class="btn primary">Add Task</button>
+        <button id="openTasksBtn" class="btn">All Tasks</button>
+      </div>
+    </div>
+
+    <!-- Data actions -->
+    <div class="section">
+      <h4>Data</h4>
+      <div class="compact">Export / Import your household data</div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button id="exportData" class="btn">Export</button>
+        <label class="btn" style="padding:10px 12px;">
+          Import<input id="importFile" type="file" accept="application/json" style="display:none" />
+        </label>
+      </div>
+      <div style="margin-top:10px;">
+        <button id="clearAll" class="btn ghost">Clear All</button>
+      </div>
+    </div>
+
+    <div style="height:30px"></div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" aria-live="polite">
+    <div class="top-row">
+      <div style="display:flex; flex-direction:column;">
+        <div style="font-size:20px; font-weight:800">Household Expenses & Tasks</div>
+        <div class="tiny muted">Organize family finances and chores in one place</div>
+      </div>
+
+      <div style="display:flex; gap:12px; align-items:center;">
+        <div class="search">
+          <input id="globalSearch" placeholder="Search expenses, tasks, members..." />
+        </div>
+        <div class="controls">
+  <select id="themeSelect" class="theme-toggle">
+    <option value="light">Light</option>
+    <option value="dark">Dark</option>
+    <option value="pastel">Pastel Color Theme</option>
+  </select>
+
+  <button id="toggleView" class="icon-btn" title="Toggle compact/full">🗔</button>
+</div>
+
+      </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="grid">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-weight:800; font-size:16px">Overview</div>
+            <div class="muted tiny">At-a-glance household finances</div>
+          </div>
+          <div class="muted tiny">Local only • Private</div>
+        </div>
+
+        <div style="margin-top:12px;" class="tiles">
+          <div class="tile">
+            <small>Total spent (30d)</small>
+            <h3 id="total30">$0.00</h3>
+            <div class="tiny muted">Monthly budget: <strong id="budgetText">$2000</strong></div>
+          </div>
+          <div class="tile">
+            <small>Pending tasks</small>
+            <h3 id="pendingTasks">0</h3>
+            <div class="tiny muted">Assigned across family</div>
+          </div>
+          <div class="tile">
+            <small>Shared balance</small>
+            <h3 id="sharedBalance">$0.00</h3>
+            <div class="tiny muted">Sum of shared expenses</div>
+          </div>
+        </div>
+
+        <!-- charts: trend + categories -->
+        <div style="display:flex; gap:12px; margin-top:14px; align-items:stretch;">
+          <div style="flex:1;">
+            <div style="font-weight:700; margin-bottom:6px">Expense Trend</div>
+            <canvas id="trendChart" height="160"></canvas>
+          </div>
+          <div style="width:200px;">
+            <div style="font-weight:700; margin-bottom:6px">By Category</div>
+            <canvas id="catChart" height="160"></canvas>
+          </div>
+        </div>
+
+        <!-- filters -->
+        <div style="display:flex; gap:8px; margin-top:14px; align-items:center;">
+          <select id="filterMember"><option value="all">All members</option><option>Family - Shared</option><option>Parent A</option><option>Parent B</option><option>Child</option></select>
+          <select id="filterCategory"><option value="all">All categories</option><option>Groceries</option><option>Utilities</option><option>Rent / Mortgage</option><option>Transport</option><option>Healthcare</option><option>Education</option><option>Entertainment</option><option>Other</option></select>
+          <select id="filterRange">
+            <option value="30">Last 30 days</option>
+            <option value="7">Last 7 days</option>
+            <option value="365">Last 365 days</option>
+            <option value="all">All time</option>
+          </select>
+
+          <div style="margin-left:auto" class="right tiny muted">
+            <span id="lastSync">Saved locally</span>
+          </div>
+        </div>
+
+        <!-- expense table -->
+        <div style="margin-top:12px; overflow:auto;">
+          <table id="expenseTable" aria-label="Expenses">
+            <thead>
+              <tr><th>Date</th><th>Title</th><th>Category</th><th>Member</th><th class="right">Amount</th><th></th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- right column: tasks & quick stats -->
+      <div>
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="font-weight:800">Tasks</div>
+            <div class="tiny muted">Manage household chores</div>
+          </div>
+
+          <div style="margin-top:12px;">
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input id="taskFilter" placeholder="Filter tasks / assignee..." style="flex:1; padding:10px; border-radius:8px; border:1px solid var(--glass)" />
+              <select id="taskSort" style="padding:8px; border-radius:8px; border:1px solid var(--glass)">
+                <option value="due">Sort by due</option><option value="priority">Sort by priority</option><option value="assigned">Sort by assignee</option>
+              </select>
+            </div>
+
+            <div style="margin-top:12px;" class="task-list" id="tasksList"></div>
+
+            <div style="margin-top:12px; display:flex; gap:8px; align-items:center;">
+              <button id="newTaskBtn" class="btn primary">New Task</button>
+              <button id="clearCompleted" class="btn">Clear Completed</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px;">
+          <div style="font-weight:800">Spending Summary</div>
+          <div style="margin-top:10px">
+            <table>
+              <tr><td class="muted">Total all time</td><td class="right" id="totalAll">$0.00</td></tr>
+              <tr><td class="muted">Average / month</td><td class="right" id="avgMonth">$0.00</td></tr>
+              <tr><td class="muted">Most spent category</td><td class="right" id="topCat">—</td></tr>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+</div>
+
+<!-- Modal templates (simple) -->
+<div id="modalRoot" style="display:none; position:fixed; inset:0; align-items:center; justify-content:center;">
+  <div id="modalOverlay" style="position:absolute; inset:0; background:rgba(0,0,0,0.4)"></div>
+  <div id="modal" style="background:var(--card); border-radius:12px; padding:18px; width:520px; z-index:10; border:1px solid rgba(0,0,0,0.06)">
+    <!-- content inserted dynamically -->
+  </div>
+</div>
+
+<script>
+/* ===========================
+   Household Organizer App JS
+   ===========================
+   - Single-file app
+   - Data stored in localStorage
+   - Chart.js for trend & category charts
+*/
+/* ==========================
+   THEME SYSTEM (Toggle)
+   ========================== */
+
+const THEME_KEY = "household_theme_v1";
+
+// Load saved theme or default
+let currentTheme = localStorage.getItem(THEME_KEY) || "light";
+document.documentElement.setAttribute("data-theme", currentTheme);
+
+// Function to apply theme
+function setTheme(t) {
+  currentTheme = t;
+  document.documentElement.setAttribute("data-theme", t);
+  localStorage.setItem(THEME_KEY, t);
+}
+
+// Set dropdown and listener
+if ($("#themeSelect")) {
+  $("#themeSelect").value = currentTheme;
+  $("#themeSelect").onchange = () => setTheme($("#themeSelect").value);
+}
+
+// STORAGE KEY
+const STORE_KEY = 'household_org_v1';
+
+// --- state
+let store = {
+  expenses: [], // {id, title, amount, category, member, date (ISO), recurring, note}
+  tasks: [],    // {id, title, assigned, due (ISO), priority, done, notes}
+  settings: { budget:2000 },
+  createdAt: new Date().toISOString()
+};
+
+// load saved
+(function initLoad(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw) store = JSON.parse(raw);
+  }catch(e){ console.error('load error', e); }
+})();
+
+// UTILITIES
+const $ = s => document.querySelector(s);
+const $all = s => Array.from(document.querySelectorAll(s));
+const fmtMoney = v => '₹' + Number(v || 0).toFixed(2);
+
+const uid = () => 'id_'+Date.now()+'_'+Math.floor(Math.random()*9999);
+const todayISO = (d=new Date()) => d.toISOString().slice(0,10);
+
+// SAVE
+function saveStore(){
+  store.updatedAt = new Date().toISOString();
+  localStorage.setItem(STORE_KEY, JSON.stringify(store));
+  $('#lastSync').textContent = 'Saved locally • ' + new Date().toLocaleTimeString();
+}
+
+/* ----------------------
+   EXPENSE FUNCTIONS
+   ---------------------- */
+
+function addExpense(obj){
+  const e = Object.assign({
+    id: uid(),
+    title: obj.title || '',
+    amount: Number(obj.amount || 0),
+    category: obj.category || 'Other',
+    member: obj.member || 'Family - Shared',
+    date: obj.date || todayISO(),
+    recurring: obj.recurring || 'none',
+    note: obj.note || ''
+  }, obj);
+  store.expenses.push(e);
+  saveStore();
+  renderExpenses();
+  renderDashboard();
+  return e;
+}
+
+function editExpense(id, updates){
+  const ex = store.expenses.find(x=>x.id===id);
+  if(!ex) return;
+  Object.assign(ex, updates);
+  saveStore(); renderExpenses(); renderDashboard();
+}
+
+function deleteExpense(id){
+  store.expenses = store.expenses.filter(x=>x.id !== id);
+  saveStore(); renderExpenses(); renderDashboard();
+}
+
+/* filters */
+function getFilteredExpenses({ member='all', category='all', days=30, search='' } = {}){
+  const now = new Date();
+  const cutoff = days === 'all' ? null : (new Date(now.getTime() - (Number(days)||30)*24*60*60*1000));
+  return store.expenses.filter(e=>{
+    if(member !== 'all' && e.member !== member) return false;
+    if(category !== 'all' && e.category !== category) return false;
+    if(cutoff && new Date(e.date) < cutoff) return false;
+    if(search){
+      const s = search.toLowerCase();
+      if(!(e.title && e.title.toLowerCase().includes(s)) && !(e.note && e.note.toLowerCase().includes(s))) return false;
+    }
+    return true;
+  }).sort((a,b)=> new Date(b.date) - new Date(a.date));
+}
+
+/* RENDER EXPENSES list into table */
+function renderExpenses(){
+  const tbody = $('#expenseTable tbody');
+  tbody.innerHTML = '';
+  const member = $('#filterMember').value;
+  const category = $('#filterCategory').value;
+  const days = $('#filterRange').value;
+  const search = $('#globalSearch').value.trim();
+
+  const list = getFilteredExpenses({member, category, days, search});
+  list.forEach(e=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${e.date}</td>
+      <td>${escapeHtml(e.title || '(no title)')}</td>
+      <td>${escapeHtml(e.category)}</td>
+      <td>${escapeHtml(e.member)}</td>
+      <td class="right">${fmtMoney(e.amount)}</td>
+      <td style="width:120px; text-align:right;">
+        <button class="btn" data-edit="${e.id}">Edit</button>
+        <button class="btn" data-del="${e.id}">Delete</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+  // attach handlers
+  tbody.querySelectorAll('[data-edit]').forEach(btn=>{
+    btn.onclick = (ev)=> openExpenseEditor(btn.getAttribute('data-edit'));
+  });
+  tbody.querySelectorAll('[data-del]').forEach(btn=>{
+    btn.onclick = (ev)=> { if(confirm('Delete expense?')) deleteExpense(btn.getAttribute('data-del')); }
+  });
+}
+
+/* ESCAPE HTML (safe) */
+function escapeHtml(s=''){ return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+/* QUICK UI: open modal editor */
+function openExpenseEditor(id){
+  const ex = store.expenses.find(x=>x.id===id);
+  const content = document.getElementById('modal');
+  content.innerHTML = `
+    <div style="font-weight:800; font-size:16px; margin-bottom:8px">${ex ? 'Edit Expense' : 'New Expense'}</div>
+    <label>Title</label><input id="m_title" value="${ex?escapeHtml(ex.title):''}" />
+    <label style="margin-top:8px">Amount</label><input id="m_amount" type="number" value="${ex?ex.amount:''}" />
+    <div style="display:flex; gap:8px; margin-top:8px">
+      <div style="flex:1"><label>Category</label><input id="m_category" value="${ex?escapeHtml(ex.category):'Groceries'}" /></div>
+      <div style="width:160px"><label>Member</label><input id="m_member" value="${ex?escapeHtml(ex.member):'Family - Shared'}" /></div>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:8px">
+      <div style="flex:1"><label>Date</label><input id="m_date" type="date" value="${ex?ex.date:todayISO()}" /></div>
+      <div style="width:140px"><label>Recurring</label>
+        <select id="m_recurring">
+          <option value="none">None</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+        </select></div>
+    </div>
+    <label style="margin-top:8px">Note</label><textarea id="m_note">${ex?escapeHtml(ex.note):''}</textarea>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+      <button id="m_cancel" class="btn">Cancel</button>
+      <button id="m_save" class="btn primary">Save</button>
+    </div>
+  `;
+  showModal();
+
+  $('#m_recurring').value = ex? ex.recurring || 'none' : 'none';
+  $('#m_cancel').onclick = hideModal;
+  $('#m_save').onclick = ()=> {
+    const payload = {
+      title: $('#m_title').value.trim(),
+      amount: Number($('#m_amount').value) || 0,
+      category: $('#m_category').value.trim() || 'Other',
+      member: $('#m_member').value.trim() || 'Family - Shared',
+      date: $('#m_date').value || todayISO(),
+      recurring: $('#m_recurring').value,
+      note: $('#m_note').value.trim()
+    };
+    if(ex) editExpense(ex.id, payload); else addExpense(payload);
+    hideModal();
+  };
+}
+
+/* ----------------------
+   DASHBOARD computations & charts
+   ---------------------- */
+
+let trendChart = null, catChart = null;
+
+function computeTotals(days=30){
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - days*24*60*60*1000);
+  const items = store.expenses.filter(e => new Date(e.date) >= cutoff);
+  const total = items.reduce((s,i)=> s + Number(i.amount||0), 0);
+  const shared = items.filter(i => i.member && i.member.toLowerCase().includes('shared')).reduce((s,i)=> s + Number(i.amount||0), 0);
+  return { total, shared };
+}
+
+function renderDashboard(){
+  // totals
+  const t30 = computeTotals(30);
+  $('#total30').textContent = fmtMoney(t30.total);
+  $('#sharedBalance').textContent = fmtMoney(t30.shared);
+
+  // total all time and average per month
+  const allTotal = store.expenses.reduce((s,e)=> s + Number(e.amount||0), 0);
+  $('#totalAll').textContent = fmtMoney(allTotal);
+  // rough avg per month
+  const months = Math.max(1, Math.ceil((new Date() - new Date(store.createdAt || new Date()))/(30*24*60*60*1000)));
+  $('#avgMonth').textContent = fmtMoney(allTotal / months);
+
+  // pending tasks
+  const pending = store.tasks.filter(t=>!t.done).length;
+  $('#pendingTasks').textContent = pending;
+
+  // top category
+  const catTotals = {};
+  store.expenses.forEach(e=> { catTotals[e.category] = (catTotals[e.category]||0) + Number(e.amount||0); });
+  const topCat = Object.keys(catTotals).sort((a,b)=> catTotals[b] - catTotals[a])[0] || '—';
+  $('#topCat').textContent = topCat;
+
+  // shared balance
+  $('#sharedBalance').textContent = fmtMoney(store.expenses.filter(e => e.member && /shared/i.test(e.member)).reduce((s,e)=> s + e.amount, 0));
+
+  // charts
+  renderTrendChart();
+  renderCategoryChart();
+}
+
+/* trend chart: daily totals over last N days (filter range) */
+function renderTrendChart(){
+  const days = Number($('#filterRange').value) || 30;
+  const labels = [];
+  const data = [];
+  const now = new Date();
+  for(let i=days-1;i>=0;i--){
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    labels.push(d.toLocaleDateString(undefined,{month:'short', day:'numeric'}));
+    const dayKey = d.toISOString().slice(0,10);
+    const sum = (store.expenses.filter(e=> e.date && e.date.slice(0,10) === dayKey).reduce((s,e)=> s + (Number(e.amount)||0), 0));
+    data.push(sum);
+  }
+
+  if(trendChart) trendChart.destroy();
+  trendChart = new Chart($('#trendChart'), {
+    type:'line',
+    data:{ labels, datasets:[{ label:'Daily spend', data, fill:true, borderColor:'#bfbfbf', backgroundColor:'rgba(150,150,150,0.08)', tension:0.28 }]},
+    options:{ responsive:true, plugins:{legend:{display:false}}, scales:{ y:{ beginAtZero:true } } }
+  });
+}
+
+/* category pie chart (top categories) */
+function renderCategoryChart(){
+  // compute totals grouped by category (filtered by member & search)
+  const items = getFilteredExpensesForCharts();
+  const groups = {};
+  items.forEach(i=> groups[i.category] = (groups[i.category]||0) + Number(i.amount||0));
+  const labels = Object.keys(groups);
+  const data = labels.map(l => groups[l]);
+  if(catChart) catChart.destroy();
+  catChart = new Chart($('#catChart'), {
+    type:'doughnut',
+    data:{ labels, datasets:[{ data, backgroundColor: ['#c7c7c7','#b6b6b6','#a5a5a5','#8f8f8f','#777','#5f5f5f'] }]},
+    options:{ plugins:{legend:{position:'bottom'}}, cutout:'55%' }
+  });
+}
+
+function getFilteredExpensesForCharts(){
+  const member = $('#filterMember').value;
+  const category = $('#filterCategory').value;
+  const days = $('#filterRange').value;
+  const search = $('#globalSearch').value.trim();
+  return getFilteredExpenses({ member, category, days, search });
+}
+
+/* helper wrapper to call filtered function used earlier */
+function getFilteredExpenses({ member='all', category='all', days=30, search='' } = {}){
+  const now = new Date();
+  const cutoff = days === 'all' ? null : (new Date(now.getTime() - (Number(days)||30)*24*60*60*1000));
+  return store.expenses.filter(e=>{
+    if(member !== 'all' && e.member !== member) return false;
+    if(category !== 'all' && e.category !== category) return false;
+    if(cutoff && new Date(e.date) < cutoff) return false;
+    if(search){
+      const s = search.toLowerCase();
+      if(!(e.title && e.title.toLowerCase().includes(s)) && !(e.note && e.note.toLowerCase().includes(s))) return false;
+    }
+    return true;
+  }).sort((a,b)=> new Date(b.date) - new Date(a.date));
+}
+
+/* ----------------------
+   TASKS
+   ---------------------- */
+
+function addTask(obj){
+  const t = Object.assign({
+    id: uid(),
+    title: obj.title || '',
+    assigned: obj.assigned || 'Parent A',
+    due: obj.due || null,
+    priority: obj.priority || 'medium',
+    done: false,
+    notes: obj.notes || ''
+  }, obj);
+  store.tasks.push(t);
+  saveStore();
+  renderTasks();
+  renderDashboard();
+  return t;
+}
+
+function editTask(id, updates){
+  const t = store.tasks.find(x=>x.id===id);
+  if(!t) return;
+  Object.assign(t, updates);
+  saveStore(); renderTasks();
+}
+
+function deleteTask(id){
+  store.tasks = store.tasks.filter(x=>x.id !== id);
+  saveStore(); renderTasks();
+}
+
+/* render tasks */
+function renderTasks(){
+  const list = $('#tasksList');
+  list.innerHTML = '';
+  const filter = $('#taskFilter').value.trim().toLowerCase();
+  const sort = $('#taskSort').value;
+  let tasks = store.tasks.slice();
+
+  if(filter) tasks = tasks.filter(t => (t.title && t.title.toLowerCase().includes(filter)) || (t.assigned && t.assigned.toLowerCase().includes(filter)));
+  if(sort === 'due') tasks.sort((a,b)=> new Date(a.due || 0) - new Date(b.due || 0));
+  if(sort === 'priority') tasks.sort((a,b)=> priorityValue(b.priority) - priorityValue(a.priority));
+  if(sort === 'assigned') tasks.sort((a,b)=> (a.assigned||'').localeCompare(b.assigned||''));
+
+  tasks.forEach(t=>{
+    const el = document.createElement('div');
+    el.className = 'task-item';
+    el.innerHTML = `<div class="task-left">
+        <input type="checkbox" class="task-toggle" data-id="${t.id}" ${t.done?'checked':''} />
+        <div>
+          <div class="task-title">${escapeHtml(t.title)}</div>
+          <div class="tiny muted">${t.assigned} • ${t.due||'No due date'}</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <div class="chip">${capitalize(t.priority)}</div>
+        <button class="btn" data-edit="${t.id}">Edit</button>
+        <button class="btn" data-del="${t.id}">Del</button>
+      </div>`;
+    list.appendChild(el);
+  });
+
+  // handlers
+  list.querySelectorAll('.task-toggle').forEach(cb=>{
+    cb.onchange = (ev)=> {
+      const id = cb.dataset.id;
+      const task = store.tasks.find(x=>x.id===id);
+      if(task){ task.done = cb.checked; saveStore(); renderTasks(); }
+    };
+  });
+  list.querySelectorAll('[data-edit]').forEach(btn=>{
+    btn.onclick = ()=> openTaskEditor(btn.getAttribute('data-edit'));
+  });
+  list.querySelectorAll('[data-del]').forEach(btn=>{
+    btn.onclick = ()=> { if(confirm('Delete task?')) deleteTask(btn.getAttribute('data-del')); }
+  });
+
+  $('#pendingTasks').textContent = store.tasks.filter(t=>!t.done).length;
+}
+
+/* priority helper */
+function priorityValue(p){ return p==='high'?3: p==='medium'?2:1; }
+function capitalize(s){ return s? s.charAt(0).toUpperCase() + s.slice(1):''; }
+
+/* open task editor */
+function openTaskEditor(id){
+  const t = store.tasks.find(x=>x.id===id);
+  const content = $('#modal');
+  content.innerHTML = `
+    <div style="font-weight:800; font-size:16px">${t?'Edit Task':'New Task'}</div>
+    <label>Title</label><input id="m_ttitle" value="${t?escapeHtml(t.title):''}" />
+    <label style="margin-top:8px">Assign to</label><input id="m_tassign" value="${t?escapeHtml(t.assigned):'Parent A'}" />
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <div style="flex:1"><label>Due</label><input id="m_tdue" type="date" value="${t && t.due ? t.due : ''}" /></div>
+      <div style="width:140px"><label>Priority</label>
+        <select id="m_tpriority"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div>
+    </div>
+    <label style="margin-top:8px">Notes</label><textarea id="m_tnotes">${t?escapeHtml(t.notes):''}</textarea>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+      <button id="m_tcancel" class="btn">Cancel</button>
+      <button id="m_tsave" class="btn primary">Save</button>
+    </div>`;
+  showModal();
+  $('#m_tpriority').value = t? t.priority : 'medium';
+  $('#m_tcancel').onclick = hideModal;
+  $('#m_tsave').onclick = ()=> {
+    const payload = {
+      title: $('#m_ttitle').value.trim(),
+      assigned: $('#m_tassign').value.trim() || 'Parent A',
+      due: $('#m_tdue').value || null,
+      priority: $('#m_tpriority').value,
+      notes: $('#m_tnotes').value.trim()
+    };
+    if(t) editTask(t.id, payload); else addTask(payload);
+    hideModal();
+  };
+}
+
+/* clear completed tasks */
+$('#clearCompleted').onclick = ()=>{
+  if(!confirm('Clear all completed tasks?')) return;
+  store.tasks = store.tasks.filter(t=>!t.done);
+  saveStore(); renderTasks();
+};
+
+/* NEW TASK via modal quick */
+$('#newTaskBtn').onclick = ()=> openTaskEditor(null);
+
+/* ----------------------
+   UI Hooks & events
+   ---------------------- */
+
+/* connect quick add expense button */
+$('#quickAddBtn').onclick = ()=>{
+  const amount = Number($('#quickAmount').value) || 0;
+  const category = $('#quickCategory').value;
+  const member = $('#quickMember').value;
+  if(!amount) { alert('Enter amount'); return; }
+  addExpense({ title: category, amount, category, member, date: todayISO() });
+  $('#quickAmount').value=''; // clear
+};
+
+/* open full expense panel */
+$('#openExpenseBtn').onclick = ()=> openExpenseEditor(null);
+
+/* full add expense form */
+$('#addExpenseBtn').onclick = ()=>{
+  const title = $('#expTitle').value.trim() || $('#expCategory').value;
+  const amount = Number($('#expAmount').value) || 0;
+  if(!amount){ alert('Enter a valid amount'); return; }
+  const payload = {
+    title,
+    amount,
+    category: $('#expCategory').value,
+    member: $('#expMember').value,
+    date: $('#expDate').value || todayISO(),
+    recurring: $('#expRecurring').value,
+    note: $('#expNote').value.trim()
+  };
+  addExpense(payload);
+  // clear
+  $('#expTitle').value=''; $('#expAmount').value=''; $('#expNote').value='';
+};
+
+/* quick add task */
+$('#quickAddTaskBtn').onclick = ()=>{
+  const title = $('#quickTaskTitle').value.trim();
+  if(!title){ alert('Enter task title'); return; }
+  addTask({ title, assigned: $('#quickTaskMember').value });
+  $('#quickTaskTitle').value = '';
+};
+
+/* filters / search */
+$('#filterMember').onchange = renderExpenses;
+$('#filterCategory').onchange = renderExpenses;
+$('#filterRange').onchange = ()=> { renderExpenses(); renderTrendChart(); };
+$('#globalSearch').oninput = ()=> { renderExpenses(); renderCategoryChart(); };
+
+/* expense table events delegated earlier in renderExpenses */
+
+/* export & import */
+$('#exportData').onclick = ()=>{
+  const blob = new Blob([JSON.stringify(store, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'household_backup.json'; a.click();
+  URL.revokeObjectURL(url);
+};
+
+$('#importFile').onchange = (ev)=>{
+  const f = ev.target.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = e => {
+    try{
+      const parsed = JSON.parse(e.target.result);
+      if(confirm('Import will replace local data. Continue?')){
+        store = parsed;
+        saveStore(); renderAll();
+      }
+    }catch(err){ alert('Invalid JSON file'); }
+  };
+  r.readAsText(f);
+};
+
+/* clear all */
+$('#clearAll').onclick = ()=>{
+  if(!confirm('Clear all local data? This cannot be undone.')) return;
+  localStorage.removeItem(STORE_KEY);
+  store = { expenses:[], tasks:[], settings:{budget:2000}, createdAt:new Date().toISOString() };
+  saveStore(); renderAll();
+};
+
+/* table add/edit handled in renderExpenses */
+
+/* tasks filter / sort */
+$('#taskFilter').oninput = renderTasks;
+$('#taskSort').onchange = renderTasks;
+
+/* modal helper */
+function showModal(){
+  const root = $('#modalRoot'); root.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+function hideModal(){ const root = $('#modalRoot'); root.style.display = 'none'; document.body.style.overflow = ''; }
+
+/* utility to render everything */
+function renderAll(){
+  renderExpenses();
+  renderDashboard();
+  renderTasks();
+}
+
+renderAll(); // initial render
+
+/* ----------------------
+   Charts initial render (safe)
+   ---------------------- */
+renderDashboard();
+
+/* small helper: delete by row buttons in table are wired during renderExpenses */
+
+/* keyboard shortcuts: N => new expense modal, T => new task */
+document.addEventListener('keydown', (e)=>{
+  if(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if(e.key.toLowerCase() === 'n'){ openExpenseEditor(null); }
+  if(e.key.toLowerCase() === 't'){ openTaskEditor(null); }
+});
+
+/* small UI polish: auto-set today's date in forms */
+$('#expDate').value = todayISO();
+
+/* initial search focus if any */
+$('#globalSearch').addEventListener('keydown', (e)=>{ if(e.key === 'Escape'){ $('#globalSearch').value=''; renderExpenses(); } });
+
+/* END */
+</script>
+</body>
+</html>
